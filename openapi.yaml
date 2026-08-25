@@ -1,0 +1,326 @@
+openapi: 3.0.3
+info:
+  title: I-Stock API
+  description: >
+    API RESTful simplificada (v1) para automação do controle de estoque, 
+    registro de entradas/saídas e monitoramento de estoque mínimo de pastilhas industriais.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/v1
+
+tags:
+  - name: Pastilhas
+    description: Gerenciamento de cadastro e consulta de pastilhas industriais
+  - name: Movimentações
+    description: Registro de fluxo de entradas e saídas do estoque
+  - name: Alertas
+    description: Monitoramento de itens em nível crítico de estoque
+
+paths:
+  /pastilhas:
+    get:
+      tags:
+        - Pastilhas
+      summary: Listar pastilhas
+      description: Retorna a lista de pastilhas cadastradas no estoque com opção de filtragem.
+      parameters:
+        - name: em_alerta
+          in: query
+          description: Se true, filtra apenas itens que atingiram ou estão abaixo do estoque mínimo.
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Lista de pastilhas retornada com sucesso.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InsertDTO'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+        - Pastilhas
+      summary: Cadastrar nova pastilha
+      description: Adiciona um novo modelo de pastilha industrial ao catálogo de estoque.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInsertDTO'
+      responses:
+        '201':
+          description: Pastilha cadastrada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsertDTO'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+
+  /pastilhas/{id}:
+    get:
+      tags:
+        - Pastilhas
+      summary: Obter detalhes de uma pastilha
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID único da pastilha.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detalhes da pastilha encontrados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsertDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Pastilhas
+      summary: Atualizar cadastro de pastilha
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInsertDTO'
+      responses:
+        '200':
+          description: Cadastro atualizado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsertDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /movimentacoes:
+    get:
+      tags:
+        - Movimentações
+      summary: Listar histórico de movimentações
+      parameters:
+        - name: pastilha_id
+          in: query
+          description: Filtrar movimentações de uma pastilha específica.
+          required: false
+          schema:
+            type: integer
+        - name: tipo
+          in: query
+          description: Filtrar por tipo de movimentação (IN ou OUT).
+          required: false
+          schema:
+            type: string
+            enum: [IN, OUT]
+      responses:
+        '200':
+          description: Histórico de movimentações retornado com sucesso.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StockMovementDTO'
+
+    post:
+      tags:
+        - Movimentações
+      summary: Registrar entrada ou saída de estoque
+      description: Executa a movimentação de saldo (adiciona em IN, subtrai em OUT).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStockMovementDTO'
+      responses:
+        '201':
+          description: Movimentação registrada e saldo atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovementDTO'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+
+  /alertas:
+    get:
+      tags:
+        - Alertas
+      summary: Listar alertas de estoque mínimo
+      description: Retorna diretamente os itens que necessitam de reposição imediata.
+      responses:
+        '200':
+          description: Lista de itens em nível crítico de estoque.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InsertDTO'
+
+components:
+  schemas:
+    InsertDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        code:
+          type: string
+          example: "INS-CNMG-120408"
+        description:
+          type: string
+          example: "CNMG 120408 Carbide Insert for Turning"
+        manufacturer:
+          type: string
+          example: "Sandvik Coromant"
+        currentQuantity:
+          type: integer
+          example: 15
+        minimumStock:
+          type: integer
+          example: 20
+        status:
+          type: string
+          enum: [NORMAL, ALERT]
+          example: "ALERT"
+
+    CreateInsertDTO:
+      type: object
+      required:
+        - code
+        - description
+        - manufacturer
+        - minimumStock
+      properties:
+        code:
+          type: string
+          example: "INS-TNMG-160404"
+        description:
+          type: string
+          example: "TNMG 160404 Medium Machining Insert"
+        manufacturer:
+          type: string
+          example: "Iscar"
+        minimumStock:
+          type: integer
+          example: 25
+        initialQuantity:
+          type: integer
+          example: 50
+          default: 0
+
+    UpdateInsertDTO:
+      type: object
+      properties:
+        description:
+          type: string
+          example: "TNMG 160404 General Purpose Machining Insert"
+        manufacturer:
+          type: string
+          example: "Iscar"
+        minimumStock:
+          type: integer
+          example: 30
+
+    StockMovementDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 101
+        insertId:
+          type: integer
+          example: 1
+        type:
+          type: string
+          enum: [IN, OUT]
+          example: "OUT"
+        quantity:
+          type: integer
+          example: 5
+        reason:
+          type: string
+          example: "Machining Batch #402"
+        user:
+          type: string
+          example: "Carlos Silva"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-08-24T14:30:00Z"
+
+    CreateStockMovementDTO:
+      type: object
+      required:
+        - insertId
+        - type
+        - quantity
+        - user
+      properties:
+        insertId:
+          type: integer
+          example: 1
+        type:
+          type: string
+          enum: [IN, OUT]
+          example: "OUT"
+        quantity:
+          type: integer
+          minimum: 1
+          example: 5
+        reason:
+          type: string
+          example: "Machining Batch #402"
+        user:
+          type: string
+          example: "Carlos Silva"
+
+    ErrorDTO:
+      type: object
+      properties:
+        code:
+          type: string
+          example: "INSUFFICIENT_STOCK"
+        message:
+          type: string
+          example: "Insufficient stock quantity to perform an exit of 5 units."
+
+  responses:
+    InvalidRequest:
+      description: Invalid or malformed request payload.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorDTO'
+    NotFound:
+      description: The requested resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorDTO'
+    InternalServerError:
+      description: Internal server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorDTO'
